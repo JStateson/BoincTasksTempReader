@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 #  s_ string, n_ numeric , r_ raw values, h_ header of string under construction,  m_ max value (numeric)
-
+# sudo ./FetchTemps 2 l 0 means 2 nvidia, 1 ati and provide temperature not wattage
 # If a 3rd argument is supplied then show usage, not temps
 
 #nvidia-smi -q -d PIDS | grep "GPU 0"
@@ -162,11 +162,11 @@ hdr_out = hdr_out + s_m_nv
 s_ati=""
 s_h_ati="<NA 0>"
 s_m_ati = ""
-if n_NV_cnt==0 or n_argCNT==0 :
-	if bUsage:
-		r_dev = os.popen('sensors | grep power1').read().splitlines()
-	else :
-		r_dev = os.popen('sensors | grep "hyst "').read().splitlines()
+#if n_NV_cnt==0 or n_argCNT==0 :
+if bUsage:
+	r_dev = os.popen('sensors | grep power1').read().splitlines()
+else :
+	r_dev = os.popen('sensors | grep "hyst "').read().splitlines()
 	n_ati = 0
 	m_ati = 0
 	for l in r_dev :
@@ -184,7 +184,7 @@ if n_NV_cnt==0 or n_argCNT==0 :
 			b=a[1].split(".")
 			c=b[0].split("[,]")
 			aVal=c[0]
-		s_ati = s_ati + "<GT" + str(n_ati) + " " + aVal + ">"
+		s_ati = s_ati + "<GT" + str(n_ati + n_nv) + " " + aVal + ">"
 		if float(aVal) > m_ati :
 			m_ati = float(aVal)
 		n_ati = n_ati + 1
