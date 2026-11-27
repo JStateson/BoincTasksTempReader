@@ -78,6 +78,7 @@ conn, addr=mySocket.accept()
 n_argCNT = len(sys.argv) - 1
 n_NV_cnt  = 0
 n_ATI_cxnt = 0
+n_nv = 0
 
 bUsage= sys.argv[3]=="1"
 
