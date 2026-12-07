@@ -48,8 +48,8 @@ RestartSec=10
 TimeoutStopSec=20
 
 
-#[Install]
-#WantedBy=multi-user.target" > /lib/systemd/system/boinctasks_temps.service
+[Install]
+WantedBy=multi-user.target" > /lib/systemd/system/boinctasks_temps.service
 
 
 if [ ! -d "$WorkingDirectory" ] ; then
