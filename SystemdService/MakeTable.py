@@ -9,6 +9,7 @@ import random
 import string
 import signal
 import sys
+import re
 import os.path
 from os import path
 
@@ -115,7 +116,8 @@ if bNVidia :
 				nGPUx+= 1
 		f.close
 if bAMD :
-	name_dev = os.popen('clinfo | grep -i "Board Name"').read().replace("Series","").splitlines()
+	cl_output = os.popen('clinfo').read().splitlines()
+	name_dev = [l.replace("Series","") for l in cl_output if "board name" in l.lower()]
 	inx=first_amd(name_dev[0])
 	for l in name_dev :
 		a = l.split()
@@ -126,12 +128,27 @@ if bAMD :
 		board_names_ati.append(aDevice)
 #		print(board_names_ati)
 # Device Topology (AMD)                           PCI-E, 01:00.0
-	nAMD = os.popen('clinfo | grep -i "Device Topology (AMD)"').read().splitlines()
+	nAMD = [l for l in cl_output if "device topology" in l.lower()]
 	for l in nAMD :
-		a = l.split()
-		n=len(a)-1
-		aDevice=a[n]
-		board_pci_ati.append(aDevice)
+		if "(NV)" in l :
+			continue
+
+		# New ROCm format
+		m = re.search(r'B#(\d+),\s*D#(\d+),\s*F#(\d+)', l)
+		if m :
+			bus, dev, func = map(int, m.groups())
+			aDevice = "{:02X}:{:02X}.{:X}".format(bus, dev, func)
+			board_pci_ati.append(aDevice)
+			continue
+
+		# Older AMD format
+		if "(AMD)" in l :
+			m = re.search(r'([0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-7])$', l.strip())
+			if m :
+				board_pci_ati.append(m.group(1).upper())
+				continue
+
+		print("Unable to decode AMD topology:", l)
 	print(board_pci_ati)
 	n = len(board_names_ati)
 	if n != len(board_pci_ati) :
