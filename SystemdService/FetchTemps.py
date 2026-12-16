@@ -14,6 +14,8 @@ import random
 import string
 import signal
 import sys
+import math
+import subprocess
 
 port=31417
 hostname=os.uname()[1]
@@ -24,7 +26,6 @@ ATI_KEY="edge:"
 
 
 nv_decode=[]
-nv_t_unsorted=[]  # nvidia temps unsorted
 bHaveDecode=os.path.isfile("NV_DECODE")
 if bHaveDecode :
 	with open("NV_DECODE","r") as f:
@@ -125,38 +126,32 @@ hdr_out = "<TC " + "{:4.1f}".format(m_cpu) + ">"
 s_nv = ""
 s_m_nv = ""
 s_h_nv = "<NV 0><TG 37>"  # overwritten if NV and  need to be 0 for ATI MUST HAVE A VALUE FOR TG!!
-Husage=0
-aVAL=4 # this is temperature index
-if bUsage :
-	aVAL=3 # was 2 for utilization
 if n_NV_cnt>0 or n_argCNT==0 :
-	if bUsage :
-# r_dev = os.popen('nvidia-smi -q -d  UTILIZATION | grep  "Gpu"').read().splitlines() # was POWER and Draw
-
-		r_dev = os.popen('nvidia-smi -q -d  POWER | grep  "Draw"').read().splitlines()
-	else :
-		r_dev = os.popen('nvidia-smi -q -d  TEMPERATURE | grep  "GPU Current Temp"').read().splitlines()
-
-	n_nv = 0
-	m_nv = 0.0
-	for l in r_dev :
-		a = l.split()
-		nv_t_unsorted.append(a[aVAL]);
-		if float(a[aVAL]) > m_nv :
-			m_nv = float(a[aVAL])
-			Husage=n_nv
-		n_nv = n_nv + 1
+	nv_query = "power.draw" if bUsage else "temperature.gpu"
+	try:
+		nv_out = subprocess.check_output(
+			["nvidia-smi", "--query-gpu=" + nv_query, "--format=csv,noheader,nounits"],
+			universal_newlines=True, timeout=15)
+		nv_t_unsorted = [s.strip() for s in nv_out.splitlines()]
+		n_nv = len(nv_t_unsorted)
+		if not n_nv or n_nv != n_NV_cnt:
+			raise ValueError("expected {} GPU readings, got {}".format(n_NV_cnt, n_nv))
+		nv_vals = [float(s) for s in nv_t_unsorted]
+		if not all(math.isfinite(v) for v in nv_vals):
+			raise ValueError("non-finite GPU value: " + ", ".join(nv_t_unsorted))
+		m_nv = max(nv_vals)
+	except (OSError, subprocess.SubprocessError, ValueError) as nv_err:
+		print("nvidia-smi " + nv_query + " failed:", nv_err, file=sys.stderr)
+		# A nonzero exit stops the polling script. Retry on its next pass.
+		sys.exit(0)
 	for l in range (n_nv) :
 		i_nv = l
 		if bHaveDecode :
 			i_nv = lookup_nv(l)
 		s_nv = s_nv + "<GT" + str(l) + " " + nv_t_unsorted[i_nv] + ">"
-	if n_nv > 0 :
-		s_m_nv = "<TG " + "{:4.1f}".format(m_nv) + ">"
-#		print("max NVidia temp ",s_m_nv," GPU# ",Husage)
-#		print("NV temps ",s_nv)
-		s_h_nv = "<NV " + str(n_nv) + ">"
-		gpu_temps = s_nv
+	s_m_nv = "<TG " + "{:4.1f}".format(m_nv) + ">"
+	s_h_nv = "<NV " + str(n_nv) + ">"
+	gpu_temps = s_nv
 hdr_out = hdr_out + s_m_nv 
 
 
