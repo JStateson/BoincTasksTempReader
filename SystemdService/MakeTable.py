@@ -38,10 +38,9 @@ board_names_intel=[]
 board_pci_intel=[]
 
 coproc_nv=[]
-coproc_amd=[]
+coproc_ati=[]
+coproc_intel=[]
 
-
-nv_decode=[] # use this to look boinc id to get card id
 nv_string=""
 
 def lookup_nv(busid ):
@@ -49,7 +48,17 @@ def lookup_nv(busid ):
 	for i in range(n) :
 		if busid == coproc_nv[i] :
 			return(i)
-	print("software error 1")
+	print("software error nv lookup")
+	exit(O)
+
+def lookup_ati(busid ):
+	print("lookup_ati busid: ",busid)
+	n=len(coproc_ati)
+	for i in range(n) :
+		print("coproc_ati[",i,"] = ",coproc_ati[i])
+		if busid == coproc_ati[i] :
+			return(i)
+	print("software error ati lookup")
 	exit(O)
 
 
@@ -108,7 +117,6 @@ if bNVidia :
 				out_xml+= "<" + str(nGPUx) + ">"
 				j = lookup_nv(board_pci_nv[i])
 				print(j,file=f)
-				nv_decode.append(j)
 				nv_string+= str(j) + " "
 				out_xml+= str(i) + " " + str(j) + " " + board_pci_nv[i] + " NV " + board_names_nv[i]
 				out_xml+= "</" + str(nGPUx) + ">"
@@ -116,7 +124,7 @@ if bNVidia :
 				nGPUx+= 1
 		f.close
 if bAMD :
-	cl_output = os.popen('clinfo').read().splitlines()
+	cl_output = os.popen('/usr/bin/clinfo').read().splitlines()
 	name_dev = [l.replace("Series","") for l in cl_output if "board name" in l.lower()]
 	inx=first_amd(name_dev[0])
 	for l in name_dev :
@@ -128,7 +136,7 @@ if bAMD :
 		board_names_ati.append(aDevice)
 #		print(board_names_ati)
 # Device Topology (AMD)                           PCI-E, 01:00.0
-	nAMD = [l for l in cl_output if "device topology" in l.lower()]
+	nAMD = [l for l in cl_output if "device topology (amd)" in l.lower()]
 	for l in nAMD :
 		if "(NV)" in l :
 			continue
@@ -149,19 +157,21 @@ if bAMD :
 				continue
 
 		print("Unable to decode AMD topology:", l)
-	print(board_pci_ati)
+#	print(board_pci_ati)
 	n = len(board_names_ati)
 	if n != len(board_pci_ati) :
 		print("number of ati boards ",n," does not match the number of bus ids ",len(board_pci_ati))
 		exit(1)
 	else :
-		for i in range(n) :
-			out_xml+= "<" + str(nGPUx) + ">"
-			out_xml+= str(i) + " -1 " + board_pci_ati[i] + " ATI " + board_names_ati[i]
-			out_xml+= "</" + str(nGPUx) + ">"
-			out_xml+= "\n"
-			nGPUx+= 1
-
+		with open("ATI_BUSID", "w") as f:
+			for busid in board_pci_ati:
+				print(busid, file=f)
+			for i in range(n) :
+				out_xml+= "<" + str(nGPUx) + ">"
+				out_xml+= str(i) + " -1 " + board_pci_ati[i] + " ATI " + board_names_ati[i]
+				out_xml+= "</" + str(nGPUx) + ">"
+				out_xml+= "\n"
+				nGPUx+= 1
 cc_include="<devmap>\n<Num_GPUs>" + str(nGPUx-1) + "</Num_GPUs>\n"  + out_xml + "</devmap>\n"
 
 if os.geteuid() != 0:
