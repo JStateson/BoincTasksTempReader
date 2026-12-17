@@ -15,7 +15,14 @@ port 31417 to get through the firewall
 
 The folder SystemdService has an install script that creats a sevice to run
 the program on startup.  You must first run  "sudo systemctl start boinctasks_temps"
-Currently, the script does not start on boot so you need to start it manually
+CURRENTLY ONLY SystemService HAS THE LATEST AND WORKING CODE
+ALL OTHER FILES ARE OUT DATE AND SUBJECT TO BEING DELETED!!!!!
+
+For details of the TThrottle communication protocol,
+message fields, GPU numbering, and compatibility with
+BoincTasks, see PROTOCOL.md
+This app has been tested with Ubuntu systems having ROCm 7.2 and RTX, GTX, AMD VII, MI50
+as well as mining cards such as p102 and p104
 
 The tar file contains the Service install and has the newest code.
 Before downloading the tarball run these
@@ -26,7 +33,7 @@ clinfo
 python3 --version
 ```
 
-On occassion (stuck GPU), the NVidia driver asks for a reboot.  This is tracked and
+On occasion (stuck GPU), the NVidia driver asks for a reboot.  This is tracked and
 a GPU stop running is issued to boinc.  A text message or email can be sent if you
 run the configure script before running the install script.  The configure script is
 set up to use the sendEmail tool, version 1.56
