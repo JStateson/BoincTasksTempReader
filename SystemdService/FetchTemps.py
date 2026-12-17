@@ -22,7 +22,8 @@ host=""  # this seems to work better than 127.0.0.1
 
 #change the below if sensors reports a different id for ATI
 ATI_KEY="junction:"
-
+n_nv = 0
+n_ati = 0
 
 nv_decode=[]
 nv_t_unsorted=[]  # nvidia temps unsorted

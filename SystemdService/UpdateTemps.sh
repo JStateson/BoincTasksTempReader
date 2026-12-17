@@ -41,7 +41,7 @@ if [ -f '/usr/bin/nvidia-smi' ] ; then
 	fi
 fi
 
-if [ ! -f '/usr/bin/sensors' ] ; then
+if [ -f '/usr/bin/sensors' ] ; then
 	nAnyNVidia=`nvidia-smi -L | grep -c GPU | tr -d "\n"`
 	HaveMin=1
 	nAnyATI=`sensors | grep -c amd | tr -d "\n"`
@@ -66,7 +66,9 @@ if [ HaveMin ] ; then
  echo -n 1 > ./lockfile
 fi
 
-# uncomment below line to get bus id info
+# you must run MakeTgable.py from the directory where you want the output files to be created
+# do not run it from this script anymore as it just needs to be run once to create the table of temps
+# but it needs to be run once every time you add a new GPU to the system or if you change the order of the GPUs in the system
 #./MakeTable.py
 
 iLast=0
