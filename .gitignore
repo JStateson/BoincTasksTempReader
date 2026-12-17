@@ -127,3 +127,21 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+.vs/
+*.suo
+*.user
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Backup files
+*.bak
+
+# Local deployment script
+DeployPython.bat
+
+# Generated GPU mapping files
+NV_DECODE
+AMD_DECODE

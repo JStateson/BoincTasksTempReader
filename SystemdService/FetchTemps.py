@@ -16,13 +16,14 @@ import signal
 import sys
 import math
 import subprocess
+from zoneinfo import available_timezones
 
 port=31417
 hostname=os.uname()[1]
 host=""  # this seems to work better than 127.0.0.1
 
 #change the below if sensors reports a different id for ATI
-ATI_KEY="edge:"
+ATI_KEY="junction:"
 
 
 nv_decode=[]
@@ -68,7 +69,8 @@ strENDING="<RS" + strRND7 + "><AA0><SC99><SG99><XC100><MC2><TThrottle>"
 # sleep here to avoid problems at exit
 time.sleep(10)
 
-mySocket = socket.socket()
+mySocket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+mySocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 mySocket.bind((host,port))
 mySocket.listen(1)
 conn, addr=mySocket.accept()
@@ -154,43 +156,94 @@ if n_NV_cnt>0 or n_argCNT==0 :
 	gpu_temps = s_nv
 hdr_out = hdr_out + s_m_nv 
 
+ati_decode=[] # unused as the boinc coproc driver does not provide a busid for the cards
+ati_t_unsorted=[]
+bHaveDecode=os.path.isfile("ATI_DECODE")
+if bHaveDecode :
+	with open("ATI_DECODE","r") as f:
+		for l in f:
+			a=l.strip("\n")
+			ati_decode.append(a)
+#			print(ati_decode)
+	f.close
+
+def lookup_ati(id) :
+	n=len(ati_decode)
+	for i in range (n) :
+		j=int(ati_decode[i])
+#		print("id: " , id ,"  i: ", i, " r: ", j)
+		if int(id) == j :
+#			print("id of ", id , " found as ",i)
+			return i
+	print("software error3")
+	exit(0)
+
+def lookup_ati_busid(id) :
+	n=len(ati_busid)
+#	print ("lookup ati busid ",id, " count: ", n)
+	for i in range (n) :
+#		print("this id: ", ati_busid[i] , " found at ",i)
+		if id == ati_busid[i] :
+			return i
+	print("software error4")
+	exit(0)
+
+def sensors_to_busid(s):
+	a = int(s, 16)
+	bus = a >> 8
+	dev = (a >> 3) & 0x1F
+	func = a & 0x07
+	return "{:02X}:{:02X}.{:X}".format(bus, dev, func)
+
+ati_busid = []
+bHaveBusID=os.path.isfile("ATI_BUSID")
+if bHaveBusID :
+	with open("ATI_BUSID","r") as f:
+		for l in f:
+			a=l.strip("\n")
+			ati_busid.append(a)
 
 s_ati=""
 s_h_ati="<NA 0>"
 s_m_ati = ""
-#if n_NV_cnt==0 or n_argCNT==0 :
-if bUsage:
-	r_dev = os.popen('sensors | grep power1').read().splitlines()
-else :
-	r_dev = os.popen('sensors | grep "hyst "').read().splitlines()
+Husage = 0
+ThisBusID = []
+ThisTemp = []
+# not going to bother with wattage for ATI as it is not needed for BOINC and the ATI driver does not provide it anyway
+if n_ATI_cnt > 0 :
+	r_dev = os.popen('sensors | grep -E "^amdgpu-pci-|^junction:"').read().splitlines()
 	n_ati = 0
 	m_ati = 0
 	for l in r_dev :
-		if bUsage :
-			a = l.split()
-			aVal=a[1]
-#			print("a:",aVal)
-		else :
-			a = l.split("+")
-#a[0] == edge: for ATI RX570
-#and  == temp1: for intel
-#			print("key: ",a[0]," ", ATI_KEY)
-			if ATI_KEY != a[0].rstrip() :
-				continue
-			b=a[1].split(".")
-			c=b[0].split("[,]")
-			aVal=c[0]
-		s_ati = s_ati + "<GT" + str(n_ati + n_nv) + " " + aVal + ">"
-		if float(aVal) > m_ati :
-			m_ati = float(aVal)
+		if l.startswith("amdgpu-pci-"):
+			ThisBusID.append(sensors_to_busid(l.removeprefix("amdgpu-pci-").strip()))
+			continue
+		if l.startswith("junction:") :
+			temp_str = l.split("+")[1].split("°")[0]
+			aVal = float(temp_str)
+#		print("aVal: ",temp_str)
+		ThisTemp.append(temp_str)
+		if aVal > m_ati :
+			m_ati = aVal
+			Husage = n_ati
 		n_ati = n_ati + 1
-		if n_ati > 0 :
-			s_m_ati = "<TG " + "{:4.1f}".format(m_ati) + ">"
-			s_h_ati = "<NA " + str(n_ati) + ">"
-			gpu_temps = s_ati
+	for l in range (n_ati) :
+		i_ati = l
+		if bHaveDecode :
+			i_ati = lookup_ati(l)
+		if bHaveBusID :
+			i_ati = lookup_ati_busid(ThisBusID[l])	
+		s_ati = s_ati + "<GT" + str(n_nv + l) + " " + str(ThisTemp[i_ati]) + ">"
+#		print("s_ati " + s_ati)
+	if n_ati > 0 :
+		s_m_ati = "<TG " + "{:4.1f}".format(m_ati) + ">"
+		s_h_ati = "<NA " + str(n_ati) + ">"
+		gpu_temps = s_ati
+#		print("max ATI temp ",s_m_ati," GPU# ",Husage)
+#		print("ATI temps ",s_ati)
 hdr_out = hdr_out + s_m_ati + s_h_nv + s_h_ati
 
-strOUT= strPrefix + hdr_out + strPCT + s_cpu + gpu_temps + strENDING
+strOUT= strPrefix + hdr_out + strPCT + s_cpu + s_nv + s_ati + strENDING
 
 try :
 	data = conn.recv(1024).decode()
