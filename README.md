@@ -34,9 +34,7 @@ python3 --version
 ```
 
 On occasion (stuck GPU), the NVidia driver asks for a reboot.  This is tracked and
-a GPU stop running is issued to boinc.  A text message or email can be sent if you
-run the configure script before running the install script.  The configure script is
-set up to use the sendEmail tool, version 1.56
+a GPU stop running is issued to boinc. 
 
 The script chg_intel_freq.sh can be used to lower the frequency of the Intel CPU if it is
 overheating. Usually only one step down is needed.  Run the script with no arguments
